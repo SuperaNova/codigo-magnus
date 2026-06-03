@@ -31,6 +31,12 @@ def main(argv=None) -> int:
     p.add_argument("--title", default=None, help="Defaults to the source file stem")
     p.add_argument("--n", type=int, default=12, help="Max items to request")
     p.add_argument("--engine", default=None, choices=["ollama", "api"], help="Override config engine")
+    p.add_argument(
+        "--ocr",
+        default=None,
+        choices=["auto", "always", "never"],
+        help="OCR mode for scanned PDFs (default: config, else auto)",
+    )
     args = p.parse_args(argv)
 
     if not args.source.exists():
@@ -43,7 +49,10 @@ def main(argv=None) -> int:
 
     title = args.title or args.source.stem.replace("_", " ")
     max_chars = int(cfg.generation.get("max_source_chars", 12000))
-    source_text = extract_text(args.source, max_chars=max_chars)
+    ocr_cfg = cfg.section("ocr")
+    ocr_mode = args.ocr or ocr_cfg.get("mode", "auto")
+    ocr_dpi = int(ocr_cfg.get("dpi", 200))
+    source_text = extract_text(args.source, max_chars=max_chars, ocr=ocr_mode, ocr_dpi=ocr_dpi)
 
     model_name = f"{cfg.engine}:{cfg.section(cfg.engine).get('model', '?')}"
     print(f"[generate] engine={cfg.engine} artifact={args.artifact} subject={args.subject}")

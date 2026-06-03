@@ -74,4 +74,4 @@ codigo-magnus/
 First-draft scaffold. The pipeline code imports and runs, but has **not** been
 exercised against a live model end-to-end yet — treat generated output as a
 starting point and rely on the vetting step. Contributor conventions live in
-[CLAUDE.md](CLAUDE.md).
+[CONTRIBUTING.md](CONTRIBUTING.md).

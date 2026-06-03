@@ -38,7 +38,7 @@ export OPENAI_API_KEY=...        # or GEMINI_API_KEY for the Gemini example
 ```
 
 ### Colab T4 (free, no local GPU)
-Open [`scripts/colab/generate_colab.ipynb`](colab/generate_colab.ipynb) in Colab, set
+Open [`scripts/colab/codigo-magnus.ipynb`](colab/codigo-magnus.ipynb) in Colab, set
 the runtime to **T4 GPU**, fill in the `REPO_URL` / `SUBJECT` / `SOURCE` / `GH_TOKEN`
 cells, and run top-to-bottom. It installs Ollama in the VM, generates, and pushes the
 UNVETTED Markdown back to the repo. (Free Colab GPUs aren't guaranteed and sessions
@@ -57,13 +57,15 @@ python scripts/vet.py approve study/aws/_inbox/foo.cards.md --by jared
 `lint` enforces: unvetted files never carry `#flashcards`; every file cites a source;
 status is valid; vetted files record who vetted them.
 
-## Scanned PDFs (OCR)
-`pypdf` reads embedded text only. For scanned/image PDFs, OCR first:
+## Scanned PDFs (built-in OCR)
+`pypdf` reads embedded text only. When a PDF has none (a scan), the pipeline
+**automatically falls back to OCR** — pip-only, no system binaries:
 ```bash
-pip install ocrmypdf            # needs Tesseract installed
-ocrmypdf in.pdf out.pdf
+pip install -r requirements-ocr.txt    # PyMuPDF + RapidOCR (Windows/macOS/Linux/Colab)
 ```
-then point `--source` at `out.pdf`.
+Then generate as usual — scanned PDFs just work. First run is slow; results are cached
+under `.cache/`. Control it with `--ocr auto|always|never` or the `ocr:` block in
+`config.yaml`. (The Colab notebook installs these extras automatically.)
 
 ## Extending
 - **New artifact type:** add a template to `pipeline/prompts.py` and a title to

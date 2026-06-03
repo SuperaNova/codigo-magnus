@@ -29,3 +29,9 @@ api:
 generation:
   # Characters of source text fed per generation call (rough context budget).
   max_source_chars: 12000
+
+ocr:
+  # Scanned PDFs (no text layer) are OCR'd automatically. Install the extras first:
+  #   pip install -r requirements-ocr.txt
+  mode: auto      # auto (OCR only when needed) | always | never
+  dpi: 200        # higher = better OCR on small text, but slower
