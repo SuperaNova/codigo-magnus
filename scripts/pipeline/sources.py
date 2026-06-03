@@ -16,10 +16,12 @@ def extract_text(
     max_chars: int | None = None,
     ocr: str = "auto",
     ocr_dpi: int = 200,
+    ocr_device: str = "auto",
 ) -> str:
+    path = Path(path)
     suffix = path.suffix.lower()
     if suffix == ".pdf":
-        text = _extract_pdf(path, ocr=ocr, ocr_dpi=ocr_dpi)
+        text = _extract_pdf(path, ocr=ocr, ocr_dpi=ocr_dpi, ocr_device=ocr_device, max_chars=max_chars)
     elif suffix in {".md", ".txt"}:
         text = path.read_text(encoding="utf-8", errors="ignore")
     else:
@@ -44,7 +46,13 @@ def _pypdf_text(path: Path) -> str:
     return "\n\n".join(parts)
 
 
-def _extract_pdf(path: Path, ocr: str = "auto", ocr_dpi: int = 200) -> str:
+def _extract_pdf(
+    path: Path,
+    ocr: str = "auto",
+    ocr_dpi: int = 200,
+    ocr_device: str = "auto",
+    max_chars: int | None = None,
+) -> str:
     text = "" if ocr == "always" else _pypdf_text(path)
 
     if ocr == "never":
@@ -58,8 +66,8 @@ def _extract_pdf(path: Path, ocr: str = "auto", ocr_dpi: int = 200) -> str:
     if ocr == "always" or len(text.strip()) < _MIN_TEXT:
         from . import ocr as ocr_mod
 
-        print(f"[sources] {path.name}: little/no embedded text -> OCR (first run is slow)...")
-        ocr_text = ocr_mod.ocr_pdf(path, dpi=ocr_dpi)
+        print(f"[sources] {path.name}: little/no embedded text -> OCR (stops at the {max_chars or 'full'}-char budget)...")
+        ocr_text = ocr_mod.ocr_pdf(path, dpi=ocr_dpi, max_chars=max_chars, device=ocr_device)
         if ocr_text.strip():
             return ocr_text
         if text.strip():

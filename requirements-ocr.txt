@@ -4,4 +4,4 @@
 # First use downloads ~15 MB of OCR models (one time).
 pymupdf>=1.24      # render PDF pages to images (no system deps)
 rapidocr>=2.0      # lightweight OCR (unified package; supports Python 3.13)
-onnxruntime>=1.17  # inference backend for rapidocr
+onnxruntime>=1.17  # CPU inference. For GPU (e.g. Colab T4): use onnxruntime-gpu instead.

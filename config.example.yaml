@@ -35,3 +35,4 @@ ocr:
   #   pip install -r requirements-ocr.txt
   mode: auto      # auto (OCR only when needed) | always | never
   dpi: 200        # higher = better OCR on small text, but slower
+  device: auto    # auto | gpu | cpu  (gpu needs onnxruntime-gpu; the Colab T4 uses it)

@@ -52,7 +52,10 @@ def main(argv=None) -> int:
     ocr_cfg = cfg.section("ocr")
     ocr_mode = args.ocr or ocr_cfg.get("mode", "auto")
     ocr_dpi = int(ocr_cfg.get("dpi", 200))
-    source_text = extract_text(args.source, max_chars=max_chars, ocr=ocr_mode, ocr_dpi=ocr_dpi)
+    ocr_device = ocr_cfg.get("device", "auto")
+    source_text = extract_text(
+        args.source, max_chars=max_chars, ocr=ocr_mode, ocr_dpi=ocr_dpi, ocr_device=ocr_device
+    )
 
     model_name = f"{cfg.engine}:{cfg.section(cfg.engine).get('model', '?')}"
     print(f"[generate] engine={cfg.engine} artifact={args.artifact} subject={args.subject}")
