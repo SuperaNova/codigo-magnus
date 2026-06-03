@@ -1,0 +1,31 @@
+# Copy to config.yaml and edit. config.yaml is gitignored.
+# NEVER put API keys in this file — keys are read from environment variables.
+
+# Default engine: "ollama" or "api". Override per run with --engine.
+engine: ollama
+
+ollama:
+  host: http://localhost:11434
+  # 6 GB VRAM (e.g. GTX 1660 Super): use a 7-8B model:
+  #   qwen2.5:7b   llama3.1:8b   phi4-mini
+  # 16 GB (Colab T4) or more: step up to a 14B for better question-writing.
+  model: qwen2.5:14b
+  temperature: 0.2
+
+api:
+  # OpenAI-compatible chat endpoint. Works with OpenAI, OpenRouter, Groq,
+  # Together, and Google Gemini's OpenAI-compatible endpoint.
+  base_url: https://api.openai.com/v1
+  model: gpt-4o-mini
+  # The key is read from THIS environment variable, never from this file.
+  api_key_env: OPENAI_API_KEY
+  temperature: 0.2
+
+  # --- Example: free-tier Google Gemini (OpenAI-compatible endpoint) ---------
+  # base_url: https://generativelanguage.googleapis.com/v1beta/openai
+  # model: gemini-2.0-flash
+  # api_key_env: GEMINI_API_KEY
+
+generation:
+  # Characters of source text fed per generation call (rough context budget).
+  max_source_chars: 12000

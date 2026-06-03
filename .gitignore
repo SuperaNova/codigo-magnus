@@ -1,0 +1,31 @@
+# --- Secrets & local config -------------------------------------------------
+config.yaml
+.env
+*.key
+*.pem
+
+# --- Python -----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# --- Raw source materials ---------------------------------------------------
+# PDFs/PPTs are large and often copyrighted: keep the folder TREE, ignore files.
+sources/**
+!sources/
+!sources/**/
+!sources/**/.gitkeep
+
+# --- Obsidian ---------------------------------------------------------------
+# Share only vault-level config (plugin list, appearance). Plugin binaries and
+# per-user state (incl. personal spaced-repetition schedules) stay local.
+study/.obsidian/plugins/
+study/.obsidian/workspace*.json
+study/.obsidian/cache/
+.trash/
+
+# --- OS ---------------------------------------------------------------------
+.DS_Store
+Thumbs.db

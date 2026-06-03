@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Generate UNVETTED study material from a source file.
+
+Examples:
+  python scripts/generate.py --subject aws --source sources/aws/clf.pdf --artifact cards
+  python scripts/generate.py --subject huawei --source notes.md --artifact table --engine api
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from pipeline import generators  # noqa: E402
+from pipeline.backends import build_backend  # noqa: E402
+from pipeline.config import load_config  # noqa: E402
+from pipeline.sources import extract_text  # noqa: E402
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description="Generate unvetted study material from a source.")
+    p.add_argument("--subject", required=True)
+    p.add_argument("--source", required=True, type=Path, help="PDF / MD / TXT source file")
+    p.add_argument(
+        "--artifact",
+        default="cards",
+        choices=["cards", "quiz", "note", "mindmap", "table"],
+    )
+    p.add_argument("--title", default=None, help="Defaults to the source file stem")
+    p.add_argument("--n", type=int, default=12, help="Max items to request")
+    p.add_argument("--engine", default=None, choices=["ollama", "api"], help="Override config engine")
+    args = p.parse_args(argv)
+
+    if not args.source.exists():
+        p.error(f"source not found: {args.source}")
+
+    cfg = load_config()
+    if args.engine:
+        cfg.raw["engine"] = args.engine
+    backend = build_backend(cfg)
+
+    title = args.title or args.source.stem.replace("_", " ")
+    max_chars = int(cfg.generation.get("max_source_chars", 12000))
+    source_text = extract_text(args.source, max_chars=max_chars)
+
+    model_name = f"{cfg.engine}:{cfg.section(cfg.engine).get('model', '?')}"
+    print(f"[generate] engine={cfg.engine} artifact={args.artifact} subject={args.subject}")
+
+    doc = generators.generate(
+        backend,
+        artifact=args.artifact,
+        subject=args.subject,
+        source_text=source_text,
+        source_file=args.source,
+        title=title,
+        n=args.n,
+        model_name=model_name,
+    )
+    out = generators.write_inbox(doc, args.artifact, title)
+    print(f"[generate] wrote UNVETTED -> {out}")
+    print("[generate] Next: verify against the source, then `python scripts/vet.py approve <file>`.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
