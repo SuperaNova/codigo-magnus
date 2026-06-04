@@ -2,6 +2,10 @@
 # Pip-only, no system binaries (no Tesseract / Poppler / Ghostscript / PATH setup).
 #   pip install -r requirements-ocr.txt
 # First use downloads ~15 MB of OCR models (one time).
-pymupdf>=1.24      # render PDF pages to images (no system deps)
-rapidocr>=2.0      # lightweight OCR (unified package; supports Python 3.13)
-onnxruntime>=1.17  # CPU inference. For GPU (e.g. Colab T4): use onnxruntime-gpu instead.
+#
+# RapidOCR needs ONE onnxruntime backend, installed SEPARATELY so CPU and GPU builds
+# never collide (installing both breaks the `onnxruntime` import):
+#   CPU (local):    pip install onnxruntime
+#   GPU (Colab T4): pip install onnxruntime-gpu
+pymupdf>=1.24   # render PDF pages to images (no system deps)
+rapidocr>=2.0   # lightweight OCR (unified package; supports Python 3.13)

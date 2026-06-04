@@ -63,7 +63,9 @@ status is valid; vetted files record who vetted them.
 **automatically falls back to OCR** — pip-only, no system binaries:
 ```bash
 pip install -r requirements-ocr.txt    # PyMuPDF + RapidOCR (Windows/macOS/Linux/Colab)
+pip install onnxruntime                 # the OCR backend — CPU (use onnxruntime-gpu for CUDA/Colab)
 ```
+Install only **one** onnxruntime build; having both `onnxruntime` and `onnxruntime-gpu` breaks the import.
 Then generate as usual — scanned PDFs just work. First run is slow; results are cached
 under `.cache/`. Control it with `--ocr auto|always|never` or the `ocr:` block in
 `config.yaml`. (The Colab notebook installs these extras automatically.)
