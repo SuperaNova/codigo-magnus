@@ -26,6 +26,14 @@ def _clean(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+def _fields(line: str) -> list[str]:
+    """Split on the delimiter, dropping leading empty fields (handles `||| a ||| b`)."""
+    parts = [p.strip() for p in line.split(DELIM)]
+    while len(parts) > 1 and not parts[0]:
+        parts.pop(0)
+    return parts
+
+
 def parse_cards(raw: str) -> list[tuple[str, str, str]]:
     """Return (question, answer, page) cards from delimited (or legacy `::`) output."""
     cards: list[tuple[str, str, str]] = []
@@ -33,7 +41,7 @@ def parse_cards(raw: str) -> list[tuple[str, str, str]]:
     for line in raw.splitlines():
         line = _PREFIX.sub("", line.strip())
         if DELIM in line:
-            parts = [p.strip() for p in line.split(DELIM)]
+            parts = _fields(line)
             if len(parts) < 2:
                 continue
             q, a = parts[0], parts[1]
@@ -81,7 +89,7 @@ def parse_quiz(raw: str) -> list[tuple[str, list[tuple[str, bool]], str]]:
         line = _PREFIX.sub("", line.strip())
         if DELIM not in line:
             continue
-        parts = [p.strip() for p in line.split(DELIM)]
+        parts = _fields(line)
         if len(parts) < 2:
             continue
         q = _clean(parts[0])
@@ -125,7 +133,7 @@ def parse_note(raw: str) -> list[tuple[str, str]]:
         line = _PREFIX.sub("", line.strip())
         if DELIM not in line:
             continue
-        parts = [p.strip() for p in line.split(DELIM)]
+        parts = _fields(line)
         fact = _clean(parts[0])
         page_src = parts[1] if len(parts) > 1 else ""
         m = _TRAILING_PAGE.search(fact)
@@ -153,7 +161,7 @@ def parse_mindmap(raw: str) -> list[tuple[int, str]]:
         line = _PREFIX.sub("", line.strip())
         if DELIM not in line:
             continue
-        parts = [p.strip() for p in line.split(DELIM)]
+        parts = _fields(line)
         if len(parts) < 2:
             continue
         dm = re.match(r"\d+", parts[0])
@@ -184,7 +192,7 @@ def parse_table(raw: str):
         line = _PREFIX.sub("", line.strip())
         if DELIM not in line:
             continue
-        parts = [p.strip() for p in line.split(DELIM)]
+        parts = _fields(line)
         tag = parts[0].strip().lower()
         if tag.startswith("header"):
             header = [_clean(c) for c in parts[1:]]
