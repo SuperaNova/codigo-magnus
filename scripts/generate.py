@@ -53,6 +53,12 @@ def main(argv=None) -> int:
         cfg.raw["engine"] = args.engine
     backend = build_backend(cfg)
 
+    # Preflight: fail fast (before the expensive OCR) if Ollama isn't reachable.
+    if cfg.engine == "ollama" and hasattr(backend, "ping") and not backend.ping():
+        host = cfg.section("ollama").get("host", "http://localhost:11434")
+        print(f"[generate] ERROR: Ollama isn't reachable at {host}. Start it first (`ollama serve`), then retry.")
+        return 1
+
     title = args.title or args.source.stem.replace("_", " ")
     max_chars = int(cfg.generation.get("max_source_chars", 12000))
     ocr_cfg = cfg.section("ocr")

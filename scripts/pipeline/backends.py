@@ -26,6 +26,13 @@ class OllamaBackend:
     temperature: float = 0.2
     timeout: int = 600
 
+    def ping(self) -> bool:
+        try:
+            requests.get(f"{self.host.rstrip('/')}/api/tags", timeout=3)
+            return True
+        except Exception:
+            return False
+
     def complete(self, system: str, user: str) -> str:
         resp = requests.post(
             f"{self.host.rstrip('/')}/api/chat",
