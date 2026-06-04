@@ -42,7 +42,7 @@ def generate(
             f"Unknown artifact {artifact!r}; choose from {sorted(prompts.TEMPLATES)}"
         )
     user = prompts.build(artifact, subject, source_text, n)
-    output = _strip_code_fence(backend.complete(prompts.SYSTEM, user).strip())
+    output = _format_output(artifact, backend.complete(prompts.SYSTEM, user))
 
     meta = new_meta(
         subject=subject,
@@ -79,6 +79,31 @@ def _strip_code_fence(text: str) -> str:
             lines = lines[:-1]
         t = "\n".join(lines)
     return t.strip()
+
+
+def _format_output(artifact: str, raw: str) -> str:
+    """Run the deterministic parser/normaliser for the artifact.
+
+    EVERY artifact goes through a parser, so output never depends on the model
+    formatting correctly. If parsing yields nothing (model ignored the format), fall
+    back to the raw text so content is never silently lost.
+    """
+    from . import parsers
+
+    text = _strip_code_fence(raw.strip())
+    pipeline = {
+        "cards": (parsers.parse_cards, parsers.cards_to_markdown),
+        "quiz": (parsers.parse_quiz, parsers.quiz_to_markdown),
+        "note": (parsers.parse_note, parsers.note_to_markdown),
+        "mindmap": (parsers.parse_mindmap, parsers.mindmap_to_markdown),
+        "table": (parsers.parse_table, parsers.table_to_markdown),
+    }.get(artifact)
+    if pipeline:
+        parse, render = pipeline
+        items = parse(text)
+        if items:
+            return render(items)
+    return text
 
 
 def chunk_text(text: str, chunk_chars: int) -> list[str]:
@@ -131,7 +156,7 @@ def generate_full(
         rng = _page_range(chunk)
         print(f"[generate] chunk {i}/{len(chunks)} (pages {rng})...", flush=True)
         user = prompts.build(artifact, subject, chunk, n)
-        out = _strip_code_fence(backend.complete(prompts.SYSTEM, user).strip())
+        out = _format_output(artifact, backend.complete(prompts.SYSTEM, user))
         sections.append(f"## Pages {rng}\n\n{out}")
 
     meta = new_meta(
