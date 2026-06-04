@@ -16,6 +16,7 @@ python scripts/generate.py --subject aws --source sources/aws/clf.pdf --artifact
 - `--artifact` — `note | cards | quiz | mindmap | table`
 - `--engine`   — `ollama | api` (overrides config.yaml)
 - `--n`        — max items to request (default 12)
+- `--full`     — scan the WHOLE document (chunked: one model call per chunk), not just the first budget
 
 Output lands in `study/<subject>/_inbox/<slug>.<artifact>.md` with
 `status: unvetted`.

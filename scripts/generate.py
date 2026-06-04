@@ -37,6 +37,12 @@ def main(argv=None) -> int:
         choices=["auto", "always", "never"],
         help="OCR mode for scanned PDFs (default: config, else auto)",
     )
+    p.add_argument(
+        "--full",
+        action="store_true",
+        help="Scan the WHOLE document (chunked), not just the first budget of text",
+    )
+    p.add_argument("--max-chunks", type=int, default=None, help="Cap chunks in --full mode (for testing)")
     args = p.parse_args(argv)
 
     if not args.source.exists():
@@ -53,24 +59,41 @@ def main(argv=None) -> int:
     ocr_mode = args.ocr or ocr_cfg.get("mode", "auto")
     ocr_dpi = int(ocr_cfg.get("dpi", 200))
     ocr_device = ocr_cfg.get("device", "auto")
-    source_text = extract_text(
-        args.source, max_chars=max_chars, ocr=ocr_mode, ocr_dpi=ocr_dpi, ocr_device=ocr_device
-    )
-
     model_name = f"{cfg.engine}:{cfg.section(cfg.engine).get('model', '?')}"
-    print(f"[generate] engine={cfg.engine} artifact={args.artifact} subject={args.subject}")
+    print(f"[generate] engine={cfg.engine} artifact={args.artifact} subject={args.subject} full={args.full}")
 
-    doc = generators.generate(
-        backend,
-        artifact=args.artifact,
-        subject=args.subject,
-        source_text=source_text,
-        source_file=args.source,
-        title=title,
-        n=args.n,
-        model_name=model_name,
-    )
-    out = generators.write_inbox(doc, args.artifact, title)
+    if args.full:
+        full_text = extract_text(
+            args.source, max_chars=None, ocr=ocr_mode, ocr_dpi=ocr_dpi, ocr_device=ocr_device
+        )
+        doc = generators.generate_full(
+            backend,
+            artifact=args.artifact,
+            subject=args.subject,
+            full_text=full_text,
+            source_file=args.source,
+            title=title,
+            n=args.n,
+            model_name=model_name,
+            chunk_chars=max_chars,
+            max_chunks=args.max_chunks,
+        )
+        out = generators.write_inbox(doc, args.artifact, title, suffix=".full")
+    else:
+        source_text = extract_text(
+            args.source, max_chars=max_chars, ocr=ocr_mode, ocr_dpi=ocr_dpi, ocr_device=ocr_device
+        )
+        doc = generators.generate(
+            backend,
+            artifact=args.artifact,
+            subject=args.subject,
+            source_text=source_text,
+            source_file=args.source,
+            title=title,
+            n=args.n,
+            model_name=model_name,
+        )
+        out = generators.write_inbox(doc, args.artifact, title)
     print(f"[generate] wrote UNVETTED -> {out}")
     print("[generate] Next: verify against the source, then `python scripts/vet.py approve <file>`.")
     return 0

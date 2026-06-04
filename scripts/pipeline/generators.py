@@ -10,6 +10,8 @@ from .frontmatter import Document, dumps, new_meta
 
 STUDY_DIR = REPO_ROOT / "study"
 
+PAGE_RE = re.compile(r"^\[page (\d+)\]", re.M)
+
 ARTIFACT_TITLES = {
     "cards": "Flashcards",
     "quiz": "Practice quiz",
@@ -57,11 +59,11 @@ def generate(
     return Document(meta=meta, body=body)
 
 
-def write_inbox(doc: Document, artifact: str, title: str) -> Path:
+def write_inbox(doc: Document, artifact: str, title: str, suffix: str = "") -> Path:
     subject = doc.meta["subject"]
     out_dir = STUDY_DIR / subject / "_inbox"
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{slugify(title)}.{artifact}.md"
+    path = out_dir / f"{slugify(title)}{suffix}.{artifact}.md"
     path.write_text(dumps(doc), encoding="utf-8")
     return path
 
@@ -77,3 +79,69 @@ def _strip_code_fence(text: str) -> str:
             lines = lines[:-1]
         t = "\n".join(lines)
     return t.strip()
+
+
+def chunk_text(text: str, chunk_chars: int) -> list[str]:
+    """Split text into ~chunk_chars chunks at [page N] boundaries (pages stay whole)."""
+    blocks = [b for b in re.split(r"(?=^\[page \d+\])", text, flags=re.M) if b.strip()]
+    if not blocks:
+        blocks = [text]
+    chunks: list[str] = []
+    cur: list[str] = []
+    cur_len = 0
+    for b in blocks:
+        if cur and cur_len + len(b) > chunk_chars:
+            chunks.append("".join(cur))
+            cur, cur_len = [], 0
+        cur.append(b)
+        cur_len += len(b)
+    if cur:
+        chunks.append("".join(cur))
+    return chunks
+
+
+def _page_range(chunk: str) -> str:
+    pages = PAGE_RE.findall(chunk)
+    if not pages:
+        return "?"
+    return pages[0] if pages[0] == pages[-1] else f"{pages[0]}-{pages[-1]}"
+
+
+def generate_full(
+    backend,
+    *,
+    artifact: str,
+    subject: str,
+    full_text: str,
+    source_file,
+    title: str,
+    n: int,
+    model_name: str,
+    chunk_chars: int = 12000,
+    max_chunks: int | None = None,
+) -> Document:
+    """Generate across the WHOLE document by chunking it — one model call per chunk."""
+    if artifact not in prompts.TEMPLATES:
+        raise ValueError(f"Unknown artifact {artifact!r}; choose from {sorted(prompts.TEMPLATES)}")
+    chunks = chunk_text(full_text, chunk_chars)
+    if max_chunks:
+        chunks = chunks[:max_chunks]
+    sections: list[str] = []
+    for i, chunk in enumerate(chunks, 1):
+        rng = _page_range(chunk)
+        print(f"[generate] chunk {i}/{len(chunks)} (pages {rng})...", flush=True)
+        user = prompts.build(artifact, subject, chunk, n)
+        out = _strip_code_fence(backend.complete(prompts.SYSTEM, user).strip())
+        sections.append(f"## Pages {rng}\n\n{out}")
+
+    meta = new_meta(
+        subject=subject,
+        source=title,
+        source_file=str(source_file) if source_file else "",
+        generated_by=model_name,
+        artifact=artifact,
+    )
+    meta["tags"] = [f"{subject}/{artifact}", "unvetted"]
+    meta["coverage"] = f"full ({len(chunks)} chunks)"
+    body = f"# {ARTIFACT_TITLES[artifact]}: {title} (full document)\n\n" + "\n\n".join(sections) + "\n"
+    return Document(meta=meta, body=body)
