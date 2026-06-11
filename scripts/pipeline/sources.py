@@ -18,18 +18,36 @@ def extract_text(
     ocr_dpi: int = 200,
     ocr_device: str = "auto",
 ) -> str:
+    return extract_source(path, max_chars=max_chars, ocr=ocr, ocr_dpi=ocr_dpi, ocr_device=ocr_device)[0]
+
+
+def extract_source(
+    path: Path,
+    max_chars: int | None = None,
+    ocr: str = "auto",
+    ocr_dpi: int = 200,
+    ocr_device: str = "auto",
+) -> tuple[str, str]:
+    """Like extract_text, but also reports HOW the text was obtained.
+
+    The second element is "text" (embedded PDF text), "ocr", or "md" — chunk
+    records carry it so downstream consumers (vetting, a future vector index)
+    know the extraction provenance.
+    """
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix == ".pdf":
-        text = _extract_pdf(path, ocr=ocr, ocr_dpi=ocr_dpi, ocr_device=ocr_device, max_chars=max_chars)
+        text, method = _extract_pdf(
+            path, ocr=ocr, ocr_dpi=ocr_dpi, ocr_device=ocr_device, max_chars=max_chars
+        )
     elif suffix in {".md", ".txt"}:
-        text = path.read_text(encoding="utf-8", errors="ignore")
+        text, method = path.read_text(encoding="utf-8", errors="ignore"), "md"
     else:
         raise ValueError(f"Unsupported source type: {suffix} ({path})")
     text = _normalize(text)
     if max_chars and len(text) > max_chars:
         text = text[:max_chars]
-    return text
+    return text, method
 
 
 def _pypdf_text(path: Path) -> str:
@@ -52,7 +70,7 @@ def _extract_pdf(
     ocr_dpi: int = 200,
     ocr_device: str = "auto",
     max_chars: int | None = None,
-) -> str:
+) -> tuple[str, str]:
     text = "" if ocr == "always" else _pypdf_text(path)
 
     if ocr == "never":
@@ -61,7 +79,7 @@ def _extract_pdf(
                 f"No embedded text in {path.name} and OCR is disabled (ocr=never). "
                 "Install OCR (pip install -r requirements-ocr.txt) and use ocr=auto."
             )
-        return text
+        return text, "text"
 
     if ocr == "always" or len(text.strip()) < _MIN_TEXT:
         from . import ocr as ocr_mod
@@ -69,12 +87,12 @@ def _extract_pdf(
         print(f"[sources] {path.name}: little/no embedded text -> OCR (stops at the {max_chars or 'full'}-char budget)...")
         ocr_text = ocr_mod.ocr_pdf(path, dpi=ocr_dpi, max_chars=max_chars, device=ocr_device)
         if ocr_text.strip():
-            return ocr_text
+            return ocr_text, "ocr"
         if text.strip():
-            return text
+            return text, "text"
         raise RuntimeError(f"OCR produced no text for {path.name} — is it blank or corrupt?")
 
-    return text
+    return text, "text"
 
 
 def _normalize(text: str) -> str:

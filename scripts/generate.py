@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pipeline import generators  # noqa: E402
 from pipeline.backends import build_backend  # noqa: E402
 from pipeline.config import load_config  # noqa: E402
-from pipeline.sources import extract_text  # noqa: E402
+from pipeline.sources import extract_source  # noqa: E402
 
 
 def main(argv=None) -> int:
@@ -29,8 +29,13 @@ def main(argv=None) -> int:
         choices=["cards", "quiz", "note", "mindmap", "table"],
     )
     p.add_argument("--title", default=None, help="Defaults to the source file stem")
-    p.add_argument("--n", type=int, default=12, help="Max items to request")
+    p.add_argument("--n", type=int, default=12, help="Max items per generation call (chunk)")
     p.add_argument("--engine", default=None, choices=["ollama", "api"], help="Override config engine")
+    p.add_argument(
+        "--single-pass",
+        action="store_true",
+        help="Skip the facts->cards two-pass flow (faster, lower quality)",
+    )
     p.add_argument(
         "--ocr",
         default=None,
@@ -60,16 +65,22 @@ def main(argv=None) -> int:
         return 1
 
     title = args.title or args.source.stem.replace("_", " ")
-    max_chars = int(cfg.generation.get("max_source_chars", 12000))
+    gen_cfg = cfg.generation
+    max_chars = int(gen_cfg.get("max_source_chars", 12000))
+    two_pass = bool(gen_cfg.get("two_pass", True)) and not args.single_pass
+    repair_glued = bool(gen_cfg.get("glued_word_repair", True))
     ocr_cfg = cfg.section("ocr")
     ocr_mode = args.ocr or ocr_cfg.get("mode", "auto")
     ocr_dpi = int(ocr_cfg.get("dpi", 200))
     ocr_device = ocr_cfg.get("device", "auto")
     model_name = f"{cfg.engine}:{cfg.section(cfg.engine).get('model', '?')}"
-    print(f"[generate] engine={cfg.engine} artifact={args.artifact} subject={args.subject} full={args.full}")
+    print(
+        f"[generate] engine={cfg.engine} artifact={args.artifact} subject={args.subject} "
+        f"full={args.full} two_pass={two_pass}"
+    )
 
     if args.full:
-        full_text = extract_text(
+        full_text, extraction = extract_source(
             args.source, max_chars=None, ocr=ocr_mode, ocr_dpi=ocr_dpi, ocr_device=ocr_device
         )
         doc = generators.generate_full(
@@ -81,12 +92,17 @@ def main(argv=None) -> int:
             title=title,
             n=args.n,
             model_name=model_name,
-            chunk_chars=max_chars,
+            chunk_min_chars=int(gen_cfg.get("chunk_min_chars", 800)),
+            chunk_max_chars=int(gen_cfg.get("chunk_max_chars", 8000)),
             max_chunks=args.max_chunks,
+            two_pass=two_pass,
+            repair_glued=repair_glued,
+            extraction=extraction,
+            pdf_path=args.source if args.source.suffix.lower() == ".pdf" else None,
         )
         out = generators.write_inbox(doc, args.artifact, title, suffix=".full")
     else:
-        source_text = extract_text(
+        source_text, _extraction = extract_source(
             args.source, max_chars=max_chars, ocr=ocr_mode, ocr_dpi=ocr_dpi, ocr_device=ocr_device
         )
         doc = generators.generate(
@@ -98,6 +114,8 @@ def main(argv=None) -> int:
             title=title,
             n=args.n,
             model_name=model_name,
+            two_pass=two_pass,
+            repair_glued=repair_glued,
         )
         out = generators.write_inbox(doc, args.artifact, title)
     print(f"[generate] wrote UNVETTED -> {out}")

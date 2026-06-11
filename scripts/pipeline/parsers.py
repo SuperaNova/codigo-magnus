@@ -8,6 +8,7 @@ inline cards. The parser makes the output reliable regardless of model sloppines
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 DELIM = "|||"
 
@@ -220,3 +221,108 @@ def table_to_markdown(table) -> str:
     lines = [render(header), "| " + " | ".join(["---"] * width) + " |"]
     lines += [render(r) for r in rows]
     return "\n".join(lines)
+
+
+# --- facts (two-pass, pass 1) -------------------------------------------------
+def _page_of(text: str, page_src: str) -> tuple[str, str]:
+    """Pull a trailing "(p.N)" off `text`, else read a page number from `page_src`."""
+    m = _TRAILING_PAGE.search(text)
+    if m:
+        return text[: m.start()].strip(), re.sub(r"\s*[-–]\s*", "-", m.group(1))
+    pm = _PAGENUM.search(page_src)
+    page = re.sub(r"\s*[-–]\s*", "-", pm.group(0)) if pm else ""
+    return text, page
+
+
+def parse_facts(raw: str) -> list[tuple[str, str, str]]:
+    """Parse `fact ||| exact_term ||| page` lines into (fact, term, page)."""
+    facts: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
+    for line in raw.splitlines():
+        line = _PREFIX.sub("", line.strip())
+        if DELIM not in line:
+            continue
+        parts = _fields(line)
+        fact = _clean(parts[0])
+        term = _clean(parts[1]) if len(parts) > 1 else ""
+        page_src = parts[2] if len(parts) > 2 else ""
+        if term and _PAGENUM.fullmatch(term):  # 2-field variant: `fact ||| 25`
+            page_src, term = term, ""
+        fact, page = _page_of(fact, page_src)
+        if not fact or fact.lower() in seen:
+            continue
+        seen.add(fact.lower())
+        facts.append((fact, term, page))
+    return facts
+
+
+# --- typed cards (two-pass, pass 2): qa + cloze ---------------------------------
+CLOZE_MARK = re.compile(r"==([^=]+?)==")
+
+_QA_KINDS = {"qa", "q", "card", "inline", "basic"}
+_CLOZE_KINDS = {"cloze", "c", "gap"}
+
+
+@dataclass
+class Card:
+    kind: str   # "qa" | "cloze"
+    front: str  # question (qa) or the full sentence with ==term== (cloze)
+    back: str   # answer (qa) or the hidden term (cloze)
+    page: str = ""
+
+
+def parse_typed_cards(raw: str) -> list[Card]:
+    """Parse `type ||| front ||| back ||| page` lines; the type is optional.
+
+    Lines containing an ==highlight== are treated as cloze even when untyped.
+    A cloze whose sentence lacks the highlight but whose term appears verbatim
+    gets the highlight inserted deterministically.
+    """
+    cards: list[Card] = []
+    for line in raw.splitlines():
+        line = _PREFIX.sub("", line.strip())
+        if DELIM not in line:
+            continue
+        parts = _fields(line)
+        kind = parts[0].strip().lower()
+        if kind in _QA_KINDS:
+            kind, parts = "qa", parts[1:]
+        elif kind in _CLOZE_KINDS:
+            kind, parts = "cloze", parts[1:]
+        else:
+            kind = "cloze" if CLOZE_MARK.search(parts[0]) else "qa"
+        if not parts:
+            continue
+
+        front = _clean(parts[0])
+        back = _clean(parts[1]) if len(parts) > 1 else ""
+        page_src = parts[2] if len(parts) > 2 else ""
+        front, fpage = _page_of(front, "")
+        back, page = _page_of(back, page_src)
+        page = page or fpage
+
+        if kind == "cloze":
+            if not CLOZE_MARK.search(front):
+                if back and back.lower() in front.lower():
+                    i = front.lower().index(back.lower())
+                    front = f"{front[:i]}=={front[i:i + len(back)]}=={front[i + len(back):]}"
+                else:
+                    continue  # unfixable cloze — no highlight and no locatable term
+            if not back:
+                back = CLOZE_MARK.search(front).group(1).strip()
+        elif not front or not back or front.lower() == back.lower():
+            continue
+        cards.append(Card(kind=kind, front=front, back=back, page=page))
+    return cards
+
+
+def typed_cards_to_markdown(cards: list[Card]) -> str:
+    """Render qa cards as `Q :: A` and cloze cards as their ==highlighted== line."""
+    out = []
+    for c in cards:
+        cite = f" (p.{c.page})" if c.page else ""
+        if c.kind == "cloze":
+            out.append(f"{c.front}{cite}")
+        else:
+            out.append(f"{c.front} :: {c.back}{cite}")
+    return "\n".join(out)

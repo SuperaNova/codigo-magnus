@@ -2,3 +2,4 @@
 requests>=2.31     # LLM backends (Ollama / OpenAI-compatible APIs)
 pypdf>=4.0         # PDF text extraction
 PyYAML>=6.0        # front-matter + config parsing
+wordninja>=2.0     # repair words the PDF extractor glued together ("thatcan")

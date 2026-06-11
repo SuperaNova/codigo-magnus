@@ -13,13 +13,32 @@ cp config.example.yaml config.yaml      # then edit engine + model
 ```bash
 python scripts/generate.py --subject aws --source sources/aws/clf.pdf --artifact cards
 ```
-- `--artifact` — `note | cards | quiz | mindmap | table`
-- `--engine`   — `ollama | api` (overrides config.yaml)
-- `--n`        — max items to request (default 12)
-- `--full`     — scan the WHOLE document (chunked: one model call per chunk), not just the first budget
+- `--artifact`    — `note | cards | quiz | mindmap | table`
+- `--engine`      — `ollama | api` (overrides config.yaml)
+- `--n`           — max items per generation call (default 12)
+- `--full`        — scan the WHOLE document (chunked: one topic section per model call)
+- `--single-pass` — skip the facts→cards two-pass flow (faster, lower quality)
 
 Output lands in `study/<subject>/_inbox/<slug>.<artifact>.md` with
 `status: unvetted`.
+
+### How a `--full` run works (quality pipeline)
+1. **Cleanup** (`pipeline/textclean.py`, deterministic): drops boilerplate pages
+   (cover/TOC/copyright), strips repeating page headers/footers, joins
+   hyphenated line breaks, and conservatively repairs glued words ("thatcan").
+2. **Structure-aware chunking** (`pipeline/chunking.py`): splits at real section
+   headings (PDF font sizes when there's a text layer, line heuristics for
+   OCR/markdown) so each model call sees one coherent topic, with its section
+   title and page range. Inspect what it does to a source with:
+   `cd scripts && python -m pipeline.chunking ../sources/<subject>/<file>.pdf`
+3. **Two-pass generation** (cards/quiz): pass 1 extracts atomic facts with
+   source-exact terminology; pass 2 turns the fact list into varied question
+   styles (definition→term, scenario, contrast, cloze...). Budgets scale with
+   how much content a chunk actually has — thin chunks aren't padded.
+4. **Quality gate** (`pipeline/quality.py`, deterministic): drops
+   answer-in-question cards, document-level near-duplicates, degenerate
+   patterns, malformed cloze, and bad page citations — and prints a
+   kept/dropped report so you can measure regeneration quality.
 
 ## The three engines
 

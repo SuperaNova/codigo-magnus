@@ -29,6 +29,16 @@ api:
 generation:
   # Characters of source text fed per generation call (rough context budget).
   max_source_chars: 12000
+  # Two-pass cards/quiz: pass 1 extracts facts, pass 2 writes varied questions
+  # from them. Better output, twice the model calls. --single-pass overrides.
+  two_pass: true
+  # Conservatively split words the PDF extractor glued together ("thatcan").
+  # Needs `pip install wordninja`; silently skipped when missing.
+  glued_word_repair: true
+  # Structure-aware chunking (--full): sections smaller than min merge into the
+  # next one; sections bigger than max split at paragraph boundaries.
+  chunk_min_chars: 800
+  chunk_max_chars: 8000
 
 ocr:
   # Scanned PDFs (no text layer) are OCR'd automatically. Install the extras first:
